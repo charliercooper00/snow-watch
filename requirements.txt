@@ -1,0 +1,8 @@
+# Tested with Python 3.14 and Rasterio's bundled GDAL.
+# Source builds need GDAL development headers and gdal-config.
+# For GDAL TLS errors try export GDAL_HTTP_CAINFO="$(python -m certifi)"
+pystac-client==0.9.1
+rasterio==1.5.2
+numpy==2.6.0
+matplotlib==3.11.2
+certifi==2026.11.20

@@ -1,0 +1,23 @@
+{
+  "cairngorms": {
+    "name": "Cairngorms",
+    "bbox": [-3.95, 56.90, -3.20, 57.20],
+    "peaks": {"Cairn Gorm": [-3.644, 57.117], "Ben Macdui": [-3.669, 57.070], "Braeriach": [-3.729, 57.078],
+              "Cairn Toul": [-3.711, 57.054], "Beinn a' Bhuird": [-3.500, 57.087], "Lochnagar": [-3.243, 56.960]}
+  },
+  "lochaber": {
+    "name": "Ben Nevis & Glen Coe",
+    "bbox": [-5.30, 56.60, -4.80, 56.90],
+    "peaks": {"Ben Nevis": [-5.004, 56.797], "Aonach Mor": [-4.961, 56.812], "Bidean nam Bian": [-5.029, 56.643]}
+  },
+  "lake_district": {
+    "name": "Lake District",
+    "bbox": [-3.40, 54.30, -2.80, 54.65],
+    "peaks": {"Scafell Pike": [-3.211, 54.454], "Helvellyn": [-3.016, 54.527], "Great Gable": [-3.219, 54.482], "Skiddaw": [-3.147, 54.651]}
+  },
+  "eryri": {
+    "name": "Eryri (Snowdonia)",
+    "bbox": [-4.20, 52.95, -3.75, 53.20],
+    "peaks": {"Yr Wyddfa": [-4.076, 53.068], "Glyder Fawr": [-4.029, 53.101], "Carnedd Llewelyn": [-3.970, 53.160]}
+  }
+}
