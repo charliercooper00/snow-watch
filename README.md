@@ -90,7 +90,9 @@ The maps were compared with snow depths measured at 17 UK and 34 Norwegian weath
 
 Snow at least 5 cm deep is usually found, and thin snow is often missed. Most of the Norwegian disagreements at 0 cm show snow around the station in the satellite image.
 
-The UK stations are all below 250 m, so this is not an accuracy figure for the Scottish mountains. [validation/](validation/README.md) has the method, uncertainty and limits.
+A second check used summer snow patches on Scottish hills, traced by hand from aerial photos by the [SPUN project](https://doi.org/10.5281/zenodo.20055817). False snow was very rare: 19 of 195,640 snow-free pixels, all at the edge of real patches. But the cloud mask hid 621 of the 656 mostly-snow pixels, many of them visible through thin cloud.
+
+Neither check gives a winter accuracy figure for the Scottish mountains: the UK stations are all below 250 m, and the hill labels are from June to September. [validation/](validation/README.md) has the method, uncertainty and limits.
 
 ## Adding regions and scaling up
 
@@ -103,14 +105,14 @@ For whole-UK coverage, run many mountain regions rather than one giant box. Snow
 - **Cloud is the big one.** Scottish winters may give only a few usable scenes a month. For daily coverage, MODIS/VIIRS snow products (500 m) are the natural gap-filler; Sentinel-1 radar can see wet snow through cloud. Both are good next steps.
 - **Forest hides snow.** Snow under conifers is under-detected. An NDVI-adjusted threshold or a forest mask would help.
 - **Low winter sun.** At 57°N in December, north-facing slopes and corries sit in deep shadow, and Sen2Cor sometimes flags them as cloud shadow or misclassifies them. Treat those areas with caution. In the [accuracy check](validation/README.md), half of the misses at 5 cm or more were dark snow rejected by the near-infrared rule or labelled as water.
-- **Thin or patchy snow** smaller than a pixel may be missed; Sen2Cor's cloud mask also occasionally confuses bright snow with cloud and the reverse.
+- **Thin or patchy snow** smaller than a pixel may be missed; Sen2Cor's cloud mask also occasionally confuses bright snow with cloud and the reverse. In summer it hides many snow patches under thin cloud.
 
 ## Repo structure
 
 - `snowwatch.py` contains the CLI, raster processing and plotting code.
 - `regions.json` defines bounding boxes and summit coordinates.
 - `tests/` covers classification, statistics, compositing and interrupted runs.
-- `validation/` compares the maps with measured snow depths.
+- `validation/` compares the maps with measured snow depths and hand-labelled snow patches.
 - `examples/` holds one sample PNG. Git ignores generated `outputs/`, GeoTIFFs and macOS metadata.
 
 ## Licence
