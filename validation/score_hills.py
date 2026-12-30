@@ -43,7 +43,7 @@ def draw(root):
     from collect_hills import square_corner, sw, to_20m
     with (HERE / "hill_squares.csv").open(newline="") as fh:
         rows = {(r["satellite_date"], r["square"]): r for r in csv.DictReader(fh)}
-    fig, axes = plt.subplots(3, len(EXAMPLES), figsize=(10, 8.2))
+    fig, axes = plt.subplots(4, len(EXAMPLES), figsize=(10, 10.8))
     for ax, (day, square) in zip(axes.T, EXAMPLES):
         items = []
         for key in rows[day, square]["items"].split():
@@ -56,13 +56,13 @@ def draw(root):
         cover = to_20m(chip["label"][:][::-1])
         label = np.where(np.isnan(cover), 3, np.where(cover > 50, 2, 1))
         ax[0].imshow(img)
-        for a, state in ((ax[1], label), (ax[2], cls)):
+        for a, state in ((ax[1], label), (ax[2], np.where(cls == 4, 3, cls)), (ax[3], np.where(cls == 4, 2, cls))):
             a.imshow(state, cmap=ListedColormap(["#ffffff", "#d9d2c5", "#0077b6", "#8a8a8a"]), vmin=0, vmax=3,
                      interpolation="nearest")
         ax[0].set_title(f"{square}, {day}", fontsize=9)
         for a in ax:
             a.set_xticks([]), a.set_yticks([])
-    for a, name in zip(axes[:, 0], ("Sentinel-2 image", "Label (over 50% snow)", "SnowWatch")):
+    for a, name in zip(axes[:, 0], ("Sentinel-2 image", "Label (over 50% snow)", "Before haze rule", "With haze rule")):
         a.set_ylabel(name)
     fig.legend(handles=[Patch(color=c, label=n) for c, n in
                         (("#d9d2c5", "no snow"), ("#0077b6", "snow"), ("#8a8a8a", "cloud"))],

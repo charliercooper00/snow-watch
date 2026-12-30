@@ -5,7 +5,9 @@ Does a pixel that SnowWatch maps as snow really have snow on it? There are two c
 1. **Weather stations:** daily snow depths from 17 UK and 34 Norwegian stations.
 2. **Scottish hills in summer:** late-lying snow patches traced by hand from aerial photos.
 
-Neither one measures winter accuracy on Scottish hills.
+Neither one measures winter accuracy on Scottish hills. The findings led to one change in the snow rules, described in [part 3](#3-changes-made-after-the-checks).
+
+The results in parts 1 and 2 are for the rules before that change. They still hold for clear pixels, because the new rule only acts on pixels the cloud mask had hidden.
 
 # 1. Weather stations
 
@@ -49,7 +51,6 @@ The 42 Norwegian "false alarms" are mostly not map errors. The true-colour image
 
 **Does the box size matter?** Not much. `results.csv` repeats the scores for a single 20 m pixel and a 220 m box, and the pattern is the same.
 
-The thresholds were not changed after seeing these results. Tuning them on this data would mean it could no longer be used as an independent check.
 
 Two sources of mismatch remain. Depths are normally read in the morning and Sentinel-2 passes around 11:00 to 11:30 UTC, so snow can fall or melt in between. Some archive coordinates are rounded. UK ones were replaced with more precise positions where available, but a few boxes sit partly on cleared runways.
 
@@ -57,7 +58,7 @@ Two sources of mismatch remain. Depths are normally read in the morning and Sent
 
 The [SPUN dataset](https://doi.org/10.5281/zenodo.20055817) (Leam Howe, CC BY 4.0) has snow cover labels for 1 km squares of the Highlands. The hand-labelled squares were traced from 25 cm aerial photos taken within a day of a Sentinel-2 pass. SnowWatch could be run on 470 of the 849 hand-labelled squares, from five dates between June and September. The rest had no matching Collection 1 scene.
 
-![Four example squares: image, label and SnowWatch map](hill_examples.png)
+![Four example squares: image, label, and SnowWatch before and after the haze rule](hill_examples.png)
 
 | 20 m pixels the labels call cloud-free | Count |
 | --- | --- |
@@ -87,6 +88,44 @@ The [SPUN dataset](https://doi.org/10.5281/zenodo.20055817) (Leam Howe, CC BY 4.
 3. Average each 2 × 2 block of 10 m labels. Leave out blocks with any labelled cloud.
 4. Compare pixel by pixel wherever SnowWatch also had a clear view.
 
+# 3. Changes made after the checks
+
+The checks showed two faults, so a fix was tried for each. Thresholds were chosen on one set of data and then tested once on another. A fix was kept only if it helped on the second set without adding much false snow.
+
+### Kept: finding snow patches through haze
+
+Relaxing the cloud mask everywhere does not work. Ice cloud also has a high NDSI, and counting all masked pixels with NDSI above 0.40 as snow raised false snow at the UK stations from 1 of 257 views to 91 of 347.
+
+Cloud is smooth and a snow patch is not. So the new rule compares each masked pixel with the average of the 300 m box around it. It calls the pixel snow if its green reflectance is more than 0.15 higher, its NDSI is more than 0.30 higher, and its NDSI is above 0.20.
+
+| Mostly-snow pixels hidden by the cloud mask | Hidden | Recovered | False snow added |
+| --- | --- | --- | --- |
+| 21 June 2021 (used to choose the thresholds) | 171 | 76 (44%) | 0 |
+| 8 August 2020 (test) | 83 | 51 (61%) | 2 |
+| 29 June 2021 (test) | 367 | 75 (20%) | 0 |
+| Both test dates | 450 | 126 (28%) | 2 |
+
+False snow was also checked in 3 km boxes around UK stations that measured 0 cm. In 300 test passes, the rule added 141 pixels out of 5.0 million cloudy ones. Most came from two spring passes at Lerwick, and were not checked further.
+
+The rule is deliberately cautious, so most hidden snow stays hidden. It suits small bright patches, not wide snow cover, which does not stand out from its surroundings. At 100 m pixels it does almost nothing.
+
+These pixels have their own class, 4, in the daily GeoTIFF. They appear as snow on the maps, but they are left out of the snow area, snow percentage and snowline. The bare ground around them is still hidden, so including them would make snow cover look too high.
+
+The test dates are not fully independent: they were part of the check that revealed the problem. Their results were not used to choose the thresholds.
+
+### Dropped: a lower near-infrared limit for shaded snow
+
+Lowering the limit from 0.11 to 0.08 looked useful on the original stations. It was then tested on 77 other Norwegian stations (100–499 m) and new UK dates:
+
+| Test views mapped as snow | Limit 0.11 | Limit 0.08 |
+| --- | --- | --- |
+| Snow 5 cm or deeper (Norway) | 189 of 202 | 189 of 202 |
+| Snow 1–4 cm (Norway) | 104 of 135 | 106 of 135 |
+| No snow (Norway) | 16 of 408 | 19 of 408 |
+| No snow (UK) | 6 of 273 | 6 of 273 |
+
+It found no more deep snow and added false snow, so the limit stays at 0.11. Letting snow override Sen2Cor's water class was ruled out earlier, because it about doubled false snow in the UK boxes. Shaded snow remains a known weakness.
+
 # Files
 
 | File | What it is |
@@ -98,6 +137,10 @@ The [SPUN dataset](https://doi.org/10.5281/zenodo.20055817) (Leam Howe, CC BY 4.
 | `collect_hills.py` | Compares the hill labels with SnowWatch (about 1 minute, needs internet and the downloaded labels) |
 | `hill_squares.csv` | One row per 1 km square: dates, scene IDs and pixel counts |
 | `score_hills.py` | Totals from `hill_squares.csv`, and the example figure |
+| `check_haze_rule.py` | Before-and-after check of the haze rule (about 3 minutes, needs internet and the labels) |
+| `haze_snow_free_passes.csv` | The 500 snow-free passes used in that check |
+| `haze_rule_hills.csv`, `haze_rule_snow_free.csv` | Its results |
+| `shade_rule_trial.csv` | Pixel counts at each test station for the two near-infrared limits |
 | `plot_disagreements.py` | Draws the contact sheets of images behind the disagreements (needs internet) |
 
 ```bash
@@ -110,7 +153,7 @@ The notes at the top of `collect_hills.py` say how to download the labels.
 
 # Next steps
 
-- Test a gentler cloud mask and a fix for shaded snow, then check both on dates that were not used here.
+- Correct for slope and sun angle, so that shaded snow can be told apart from water.
 - Find winter observations from the Scottish hills. Dated photos from known viewpoints would be a start.
 
 Station data: NOAA GHCN-Daily. Hill labels: Howe, SPUN dataset, CC BY 4.0, summarised to pixel counts and redrawn at 20 m. Satellite data: modified Copernicus Sentinel data (2018–2026), processed by ESA.

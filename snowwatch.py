@@ -8,6 +8,7 @@ Method
   NDSI = (green - swir16) / (green + swir16)
   snow  = clear & ((NDSI > 0.40 & green > 0.10 & nir > 0.11) | SCL == snow) & SCL != water
   cloud = SCL in {8, 9, 10} (medium/high cloud, thin cirrus), or blue > 0.20 with NDSI < 0.20 (cloud fringes)
+  snow through haze = SCL cloud that is much brighter and snowier than the 300 m around it (see haze_patches)
 Optional: Copernicus GLO-30 DEM for snow cover by elevation band and a snowline.
 
 Usage
@@ -37,7 +38,7 @@ COLL = "sentinel-2-c1-l2a"
 HERE = Path(__file__).parent
 SCL_CLOUD = (8, 9, 10)
 SCL_SNOW, SCL_WATER = 11, 6
-CODES = {0: "no data", 1: "clear, no snow", 2: "snow", 3: "cloud"}
+CODES = {0: "no data", 1: "clear, no snow", 2: "snow", 3: "cloud", 4: "snow patch seen through haze"}
 
 
 def utm_epsg(lon, lat):
@@ -97,6 +98,29 @@ def load_dem(bbox, grid):
         return None
 
 
+def local_mean(a, k):
+    """Mean of the k x k box around each pixel (k odd), ignoring NaN and anything past the edge."""
+    p, ok = k // 2, np.isfinite(a)
+
+    def box_sum(x):
+        c = np.pad(x, ((p + 1, p), (p + 1, p))).cumsum(0, dtype="float64").cumsum(1)
+        return c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]
+    n = box_sum(ok)
+    return np.divide(box_sum(np.where(ok, a, 0)), n, out=np.full(a.shape, np.nan), where=n > 0)
+
+
+def haze_patches(green, ndsi, scl, res):
+    """Snow patches that show through thin cloud.
+
+    A fixed NDSI limit fails here because ice cloud also has high NDSI. Cloud is smooth, though, and a
+    snow patch is not, so each pixel is compared with the mean of the 300 m box around it.
+    """
+    k = max(3, int(round(300 / res)) // 2 * 2 + 1)
+    with np.errstate(invalid="ignore"):
+        return (np.isin(scl, SCL_CLOUD) & (ndsi > 0.20) & (green - local_mean(green, k) > 0.15)
+                & (ndsi - local_mean(ndsi, k) > 0.30))
+
+
 def classify(items, grid, *, rgb_bands=None):
     g = mosaic([band(i, "green", grid) for i in items])
     s = mosaic([band(i, "swir16", grid) for i in items])
@@ -116,6 +140,7 @@ def classify(items, grid, *, rgb_bands=None):
     cls[clear] = 1
     cls[snow] = 2
     cls[cloud] = 3
+    cls[cloud & haze_patches(g, ndsi, scl, abs(grid[1].a))] = 4
     return cls
 
 
@@ -128,6 +153,8 @@ def rgb(items, grid, rgb_bands=None):
 
 
 def stats(cls, res, dem, min_elev):
+    # Class 4 is left out: the bare ground beside those patches is still hidden, so counting them would
+    # push the snow share of clear ground too high.
     valid = cls > 0
     clear = (cls == 1) | (cls == 2)
     snow = cls == 2
@@ -159,6 +186,7 @@ def plot_map(img, cls, grid, region, date, row, out, peaks):
     ext = [transform.c, transform.c + w * transform.a, transform.f + h * transform.e, transform.f]
     fig, ax = plt.subplots(figsize=(10, 10 * h / w + 0.8))
     ax.imshow(img, extent=ext)
+    cls = np.where(cls == 4, 2, cls)
     ov = np.ma.masked_where(~np.isin(cls, (2, 3)), cls)
     ax.imshow(ov, extent=ext, cmap=ListedColormap(["#00e5ff", "#bbbbbb"]), vmin=2, vmax=3,
               alpha=0.75, interpolation="nearest")
@@ -362,6 +390,7 @@ def latest_clear_view(out, region, end, window):
         with rasterio.open(f) as src:
             check_grid(src, grid, 1)
             cls = src.read(1)
+        cls[cls == 4] = 2
         seen = (cls == 1) | (cls == 2)
         state[seen] = cls[seen]
         age[seen] = (end_d - d).days

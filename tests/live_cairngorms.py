@@ -39,7 +39,7 @@ class LiveCairngorms(unittest.TestCase):
             with rasterio.open(folder / f"{date}_snow.tif") as src:
                 self.assertTrue(src.tags(1)["source_items"])
                 cls = src.read(1)
-                self.assertTrue(np.isin(cls, [0, 1, 2, 3]).all())
+                self.assertTrue(np.isin(cls, [0, 1, 2, 3, 4]).all())
                 self.assertTrue((cls == 2).any())
             self.verify_resume(folder, cmd, date)
 

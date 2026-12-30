@@ -54,7 +54,7 @@ def counts(cls):
     for n in (1, 3, 11):
         box = cls[mid - n // 2:mid + n // 2 + 1, mid - n // 2:mid + n // 2 + 1]
         out |= {f"clear_{n}": int(np.isin(box, (1, 2)).sum()), f"snow_{n}": int((box == 2).sum()),
-                f"cloud_{n}": int((box == 3).sum())}
+                f"cloud_{n}": int((box >= 3).sum())}
     return out
 
 
@@ -96,6 +96,7 @@ def match(case):
 def main():
     with (HERE / "stations.csv").open(newline="") as fh:
         stations = list(csv.DictReader(fh))
+    next(Client.open(sw.STAC).search(collections=[sw.COLL], max_items=1).items())   # load pystac before threading
     with ThreadPoolExecutor(16) as pool:
         cases = [c for cs in pool.map(plan, stations) for c in cs]
         print(f"{len(cases)} station-days to read", flush=True)

@@ -10,6 +10,8 @@ import rasterio
 
 import snowwatch as sw
 
+GRID = (None, rasterio.Affine(20, 0, 0, 0, -20, 0), 8, 1)
+
 
 class ScienceTests(unittest.TestCase):
     def test_utm(self):
@@ -45,7 +47,30 @@ class ScienceTests(unittest.TestCase):
         item = SimpleNamespace(assets={"scl": SimpleNamespace(href="local")})
         with patch.object(sw, "band", side_effect=lambda i, k, g: bands[k]), \
              patch.object(sw, "read_onto_grid", return_value=scl):
-            np.testing.assert_equal(sw.classify([item], None), [[2, 1, 3, 2, 3, 1, 0, 0]])
+            np.testing.assert_equal(sw.classify([item], GRID), [[2, 1, 3, 2, 3, 1, 0, 0]])
+
+    def test_local_mean_ignores_gaps_and_edges(self):
+        a = np.arange(25.0).reshape(5, 5)
+        a[0, 0] = np.nan
+        got = sw.local_mean(a, 3)
+        self.assertAlmostEqual(got[2, 2], 12)
+        self.assertAlmostEqual(got[0, 0], np.mean([1, 5, 6]))
+        self.assertTrue(np.isnan(sw.local_mean(np.full((3, 3), np.nan), 3)).all())
+
+    def test_haze_patches_need_contrast_and_cloud(self):
+        green, ndsi, scl = np.full((31, 31), .3), np.full((31, 31), -.1), np.full((31, 31), 9)
+        green[15, 15], ndsi[15, 15] = .7, .5
+        got = sw.haze_patches(green, ndsi, scl, 20)
+        self.assertTrue(got[15, 15])
+        self.assertEqual(got.sum(), 1)
+        self.assertFalse(sw.haze_patches(green, ndsi, np.full((31, 31), 4), 20).any())
+        # Smooth ice cloud has a high NDSI everywhere, so nothing stands out
+        self.assertFalse(sw.haze_patches(np.full((31, 31), .7), np.full((31, 31), .6), scl, 20).any())
+
+    def test_haze_patches_do_not_change_statistics(self):
+        cls = np.array([1, 1, 2, 3, 3])
+        other = np.array([1, 1, 2, 3, 4])
+        self.assertEqual(sw.stats(cls, 20, None, 800), sw.stats(other, 20, None, 800))
 
 
     def test_rgb_reuses_classification_bands(self):
@@ -55,7 +80,7 @@ class ScienceTests(unittest.TestCase):
         cached = {}
         with patch.object(sw, "band", side_effect=lambda i, k, g: bands[k]) as read, \
              patch.object(sw, "read_onto_grid", return_value=np.array([[4]])):
-            sw.classify([item], None, rgb_bands=cached)
+            sw.classify([item], GRID, rgb_bands=cached)
             result = sw.rgb([item], None, cached)
             self.assertCountEqual([call.args[1] for call in read.call_args_list], bands.keys())
             np.testing.assert_equal(result, sw.rgb([item], None))

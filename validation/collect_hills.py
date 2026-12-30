@@ -51,15 +51,16 @@ def near_snow(cover):
 
 def compare(cover, cls):
     labelled = np.isfinite(cover)
+    hidden = np.isin(cls, (3, 4))       # class 4 is scored separately in score_haze_rule.py
     both = labelled & np.isin(cls, (1, 2))
     snow = both & (cls == 2)
-    row = {"labelled_px": int(labelled.sum()), "sw_masked_px": int((labelled & (cls == 3)).sum()),
+    row = {"labelled_px": int(labelled.sum()), "sw_masked_px": int((labelled & hidden).sum()),
            "compared_px": int(both.sum()), "label_cover_px": round(float(cover[both].sum()) / 100, 2),
            "snow_far_px": int((snow & ~near_snow(cover)).sum())}
     for (lo, hi), name in zip(BINS, NAMES):
         m = both & ((cover == 0) if hi == 0 else (cover > lo) & (cover <= hi))
         row |= {f"n_{name}": int(m.sum()), f"snow_{name}": int((m & snow).sum())}
-    row["label_snow_masked_px"] = int((labelled & (cls == 3) & (np.nan_to_num(cover) > 50)).sum())
+    row["label_snow_masked_px"] = int((labelled & hidden & (np.nan_to_num(cover) > 50)).sum())
     return row
 
 
@@ -88,6 +89,7 @@ def main():
     root = Path(sys.argv[1])
     with (root / "dataset_metadata.csv").open(newline="") as fh:
         paths = [root / r["relative_path"] for r in csv.DictReader(fh) if r["label_type"] == "Manual"]
+    next(Client.open(sw.STAC).search(collections=[sw.COLL], max_items=1).items())   # load pystac before threading
     with ThreadPoolExecutor(16) as pool:
         rows = list(pool.map(one_square, paths))
     used = sorted((r for r in rows if r["items"]), key=lambda r: (r["satellite_date"], r["square"]))

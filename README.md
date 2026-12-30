@@ -65,7 +65,7 @@ It writes `latest_clear_view_<date>.png` (snow map plus a map of view age), a tw
 | File | What it is |
 | --- | --- |
 | `YYYY-MM-DD_map.png` | True-colour image with snow in cyan, cloud in grey, peaks labelled |
-| `YYYY-MM-DD_snow.tif` | GeoTIFF classification: 0 no data, 1 clear/no snow, 2 snow, 3 cloud (saved for every pass) |
+| `YYYY-MM-DD_snow.tif` | GeoTIFF classification: 0 no data, 1 clear/no snow, 2 snow, 3 cloud, 4 snow patch seen through haze (saved for every pass) |
 | `YYYY-MM-DD_rgb.tif` | True-colour image used as the background of the latest-clear-view map |
 | `snow_timeseries.csv` | Per date: % cloud-free, snow km², snow % of clear ground (+ snow % above `--min-elev` and snowline with the DEM) |
 | `snow_timeseries.png` | Snow area (and snowline) through time, for usable dates only |
@@ -75,6 +75,7 @@ It writes `latest_clear_view_<date>.png` (snow map plus a map of view age), a tw
 - NDSI = (green − SWIR1.6) / (green + SWIR1.6), using B03 and B11 with the L2A scale/offset from the STAC metadata.
 - Snow = cloud-free and ((NDSI > 0.40, green > 0.10, NIR > 0.11) or Sen2Cor scene class "snow"), never "water".
 - Cloud = Sen2Cor scene classes 8, 9, 10 (medium cloud, high cloud, thin cirrus), plus an extra test for the cloud fringes Sen2Cor misses (blue > 0.20 and NDSI < 0.20). Without it, those fringes would wrongly count as clear, snow-free ground.
+- Snow through haze = a masked pixel with NDSI > 0.20 that beats the average of the 300 m around it by 0.15 in green reflectance and 0.30 in NDSI. It is drawn as snow on the maps but left out of the snow area, percentages and snowline.
 - All tiles from the same day are mosaicked onto one UTM grid; the zone is chosen from the region's centre.
 - Elevation (optional): Copernicus GLO-30 DEM from the public AWS bucket. The snowline is the lowest 100 m band with at least 200 clear pixels where at least 50% of cloud-free ground is snow.
 
@@ -90,7 +91,7 @@ The maps were compared with snow depths measured at 17 UK and 34 Norwegian weath
 
 Snow at least 5 cm deep is usually found, and thin snow is often missed. Most of the Norwegian disagreements at 0 cm show snow around the station in the satellite image.
 
-A second check used summer snow patches on Scottish hills, traced by hand from aerial photos by the [SPUN project](https://doi.org/10.5281/zenodo.20055817). False snow was very rare: 19 of 195,640 snow-free pixels, all at the edge of real patches. But the cloud mask hid 621 of the 656 mostly-snow pixels, many of them visible through thin cloud.
+A second check used summer snow patches on Scottish hills, traced by hand from aerial photos by the [SPUN project](https://doi.org/10.5281/zenodo.20055817). False snow was very rare: 19 of 195,640 snow-free pixels, all at the edge of real patches. But the cloud mask hid 621 of the 656 mostly-snow pixels, many of them visible through thin cloud. A rule added since then recovers 28% of the hidden snow on two test dates, with 2 false pixels.
 
 Neither check gives a winter accuracy figure for the Scottish mountains: the UK stations are all below 250 m, and the hill labels are from June to September. [validation/](validation/README.md) has the method, uncertainty and limits.
 
@@ -105,7 +106,7 @@ For whole-UK coverage, run many mountain regions rather than one giant box. Snow
 - **Cloud is the big one.** Scottish winters may give only a few usable scenes a month. For daily coverage, MODIS/VIIRS snow products (500 m) are the natural gap-filler; Sentinel-1 radar can see wet snow through cloud. Both are good next steps.
 - **Forest hides snow.** Snow under conifers is under-detected. An NDVI-adjusted threshold or a forest mask would help.
 - **Low winter sun.** At 57°N in December, north-facing slopes and corries sit in deep shadow, and Sen2Cor sometimes flags them as cloud shadow or misclassifies them. Treat those areas with caution. In the [accuracy check](validation/README.md), half of the misses at 5 cm or more were dark snow rejected by the near-infrared rule or labelled as water.
-- **Thin or patchy snow** smaller than a pixel may be missed; Sen2Cor's cloud mask also occasionally confuses bright snow with cloud and the reverse. In summer it hides many snow patches under thin cloud.
+- **Thin or patchy snow** smaller than a pixel may be missed; Sen2Cor's cloud mask also occasionally confuses bright snow with cloud and the reverse. In summer it hides many snow patches under thin cloud, and the haze rule recovers only some of them.
 
 ## Repo structure
 
