@@ -78,6 +78,20 @@ It writes `latest_clear_view_<date>.png` (snow map plus a map of view age), a tw
 - All tiles from the same day are mosaicked onto one UTM grid; the zone is chosen from the region's centre.
 - Elevation (optional): Copernicus GLO-30 DEM from the public AWS bucket. The snowline is the lowest 100 m band with at least 200 clear pixels where at least 50% of cloud-free ground is snow.
 
+## Accuracy check
+
+The maps were compared with snow depths measured at 17 UK and 34 Norwegian weather stations on the same day as a clear Sentinel-2 view.
+
+| Measured depth | UK: mapped as snow | Norway: mapped as snow |
+| --- | --- | --- |
+| 0 cm | 1 of 257 (0.4%) | 42 of 335 (12.5%) |
+| 1–4 cm | 30 of 62 (48%) | 80 of 125 (64%) |
+| 5 cm or more | 18 of 21 (86%) | 301 of 316 (95%) |
+
+Snow at least 5 cm deep is usually found, and thin snow is often missed. Most of the Norwegian disagreements at 0 cm show snow around the station in the satellite image.
+
+The UK stations are all below 250 m, so this is not an accuracy figure for the Scottish mountains. [validation/](validation/README.md) has the method, uncertainty and limits.
+
 ## Adding regions and scaling up
 
 Add an entry to `regions.json` with a `name`, a `bbox` of `[west, south, east, north]` in degrees, and optional `peaks`. Lochaber, the Lake District and Eryri are already there.
@@ -88,7 +102,7 @@ For whole-UK coverage, run many mountain regions rather than one giant box. Snow
 
 - **Cloud is the big one.** Scottish winters may give only a few usable scenes a month. For daily coverage, MODIS/VIIRS snow products (500 m) are the natural gap-filler; Sentinel-1 radar can see wet snow through cloud. Both are good next steps.
 - **Forest hides snow.** Snow under conifers is under-detected. An NDVI-adjusted threshold or a forest mask would help.
-- **Low winter sun.** At 57°N in December, north-facing slopes and corries sit in deep shadow, and Sen2Cor sometimes flags them as cloud shadow or misclassifies them. Treat those areas with caution.
+- **Low winter sun.** At 57°N in December, north-facing slopes and corries sit in deep shadow, and Sen2Cor sometimes flags them as cloud shadow or misclassifies them. Treat those areas with caution. In the [accuracy check](validation/README.md), half of the misses at 5 cm or more were dark snow rejected by the near-infrared rule or labelled as water.
 - **Thin or patchy snow** smaller than a pixel may be missed; Sen2Cor's cloud mask also occasionally confuses bright snow with cloud and the reverse.
 
 ## Repo structure
@@ -96,6 +110,7 @@ For whole-UK coverage, run many mountain regions rather than one giant box. Snow
 - `snowwatch.py` contains the CLI, raster processing and plotting code.
 - `regions.json` defines bounding boxes and summit coordinates.
 - `tests/` covers classification, statistics, compositing and interrupted runs.
+- `validation/` compares the maps with measured snow depths.
 - `examples/` holds one sample PNG. Git ignores generated `outputs/`, GeoTIFFs and macOS metadata.
 
 ## Licence
